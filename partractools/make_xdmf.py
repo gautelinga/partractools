@@ -99,7 +99,6 @@ possible_fields = [["u", "Vector", "Node"],
                   ["logelong", "Scalar", "Edge"],
                   ["doublings", "Scalar", "Edge"],
                   ["tau", "Scalar", "Edge"],
-                  ["tau", "Scalar", "Node"],
                   ["cell_type", "Scalar", "Node"],
                   ["J", "Tensor", "Node"]
                   ]
@@ -160,7 +159,7 @@ def main():
                   if field[0] in h5f[grp]:
                       fields.append(field)
 
-          posftrel = posft[len(args.folder):]
+          posftrel = os.path.relpath(posft, args.folder)
 
           text += grid_begin
           if has_faces:
