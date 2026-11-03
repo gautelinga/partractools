@@ -1,4 +1,3 @@
-from importlib_metadata import entry_points
 import setuptools
 
 with open("README.md", "r", encoding="utf-8") as fh:
@@ -6,7 +5,7 @@ with open("README.md", "r", encoding="utf-8") as fh:
 
 setuptools.setup(
     name="partractools",
-    version="2026.2.0",
+    version="2026.2.1",
     author="Gaute Linga",
     author_email="gaute.linga@mn.uio.no",
     description="Tools for partrac",
