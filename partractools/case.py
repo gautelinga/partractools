@@ -4,6 +4,7 @@ partrac's dolfin loaders read them (modes tet, triangle, fenics, tetfreq, triang
     write_params(path, prm)              key=value lines; True and False as true and false
     read_params(path)                    key -> value, as written
     params_text(lines, changes)          a parameter file's lines with keys set, added or dropped
+    set_walls(path, facets, markers)     wall_upgrade, wall_facets and wall_markers set in a file
     write_stamps(path, stamps, mode)     "t file" lines; mode "a" appends
     read_stamps(path)                    [(numbers as written, file)]
     stamps_text(entries)                 (numbers, file) entries as lines
@@ -59,6 +60,27 @@ def params_text(lines, changes):
         if k not in seen and v is not None:
             out.append("%s=%s" % (k, _value(v)))
     return "\n".join(out) + "\n"
+
+
+WALL_KEYS = ("wall_upgrade", "wall_facets", "wall_markers")
+
+
+def set_walls(path, facets, markers):
+    """The parameter file `path` with `wall_upgrade=true`, `wall_facets=facets` (the facet
+    file, relative to the case) and `wall_markers=markers` (a list as `5,6,7:106`, or
+    integers), set where present and appended where not; `facets` None drops all three."""
+    if facets is None:
+        changes = dict.fromkeys(WALL_KEYS)
+    else:
+        if not isinstance(markers, str):
+            markers = ",".join(str(int(m)) for m in markers)
+        if not markers.strip():
+            raise ValueError("wall_facets needs wall_markers: an empty list names no wall")
+        changes = dict(zip(WALL_KEYS, (True, facets, markers)))
+    with open(path) as f:
+        text = params_text(f.read().split("\n"), changes)
+    with open(path, "w") as f:
+        f.write(text)
 
 
 def stamps_text(entries):
