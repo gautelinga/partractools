@@ -2,8 +2,9 @@ from mpi4py import MPI
 import dolfin as df
 import os
 import numpy as np
-from itertools import product
 import matplotlib.tri as tri
+from femtools.periodic import periodic_box
+from partractools.case import read_params, read_stamps
 
 
 comm = MPI.COMM_WORLD
@@ -11,18 +12,15 @@ comm = MPI.COMM_WORLD
 class DolfinParams():
     def __init__(self, input_file):
         self.dolfin_params = dict()
-        with open(input_file, "r") as infile:
-            for el in infile.read().split("\n"):
-                if "=" in el:
-                    key, val = el.split("=")
-                    if val in ["true", "TRUE"]:
-                        val = "True"
-                    elif val in ["false", "FALSE"]:
-                        val = "False"
-                    try:
-                        self.dolfin_params[key] = eval(val)
-                    except:
-                        self.dolfin_params[key] = val
+        for key, val in read_params(input_file).items():
+            if val in ["true", "TRUE"]:
+                val = "True"
+            elif val in ["false", "FALSE"]:
+                val = "False"
+            try:
+                self.dolfin_params[key] = eval(val)
+            except:
+                self.dolfin_params[key] = val
 
     def __getitem__(self, key):
         if key in self.dolfin_params:
@@ -41,13 +39,8 @@ class Timestamps():
     def __init__(self, input_file):
         self.ts = []
         self.dirname = os.path.dirname(input_file)
-        with open(input_file, "r") as infile:
-            for el in infile.read().split("\n"):
-                if " " in el:
-                    t, filename_loc = el.split(" ")
-                    t = float(t)
-                    self.ts.append(
-                        [t, os.path.join(self.dirname, filename_loc)])
+        for nums, filename_loc in read_stamps(input_file):
+            self.ts.append([float(nums[0]), os.path.join(self.dirname, filename_loc)])
 
     def __getitem__(self, i):
         return self.ts[i]
@@ -56,38 +49,11 @@ class Timestamps():
         return self.ts
 
 
-class PeriodicBC(df.SubDomain):
-    def __init__(self, periodic, dim, x_min, x_max):
-        self.periodic = periodic
-        self.dim = dim
-        self.x_min = x_min
-        self.x_max = x_max
-        super().__init__()
-
-    def inside(self, x, on_boundary):
-        return on_boundary and any([
-            self.periodic[i] and x[i] < self.x_min[i] + df.DOLFIN_EPS_LARGE
-            for i in range(self.dim)
-        ]) and not any([
-            self.periodic[i] and self.periodic[j] and
-            ((x[i] < self.x_min[i] + df.DOLFIN_EPS_LARGE
-              and x[j] > self.x_max[j] - df.DOLFIN_EPS_LARGE) or
-             (x[i] > self.x_max[i] - df.DOLFIN_EPS_LARGE
-              and x[j] < self.x_min[j] + df.DOLFIN_EPS_LARGE))
-            for i, j in product(range(self.dim), range(self.dim))
-        ])
-
-    def map(self, x, y):
-        any_periodicity = False
-        for i in range(self.dim):
-            if self.periodic[i] and x[i] > self.x_max[i] - df.DOLFIN_EPS_LARGE:
-                y[i] = x[i] - (self.x_max[i] - self.x_min[i])
-                any_periodicity = True
-            else:
-                y[i] = x[i]
-        if not any_periodicity:
-            for i in range(self.dim):
-                y[i] = -1000.
+def PeriodicBC(periodic, dim, x_min, x_max):
+    """Identifies the upper faces of [x_min, x_max] with the lower ones along the
+    periodic axes (femtools.periodic, compiled)."""
+    return periodic_box(x_max[:dim], df.DOLFIN_EPS_LARGE, periodic[:dim], x_min[:dim],
+                        map_tol=1e-10)
 
 
 def mpi_max(x):

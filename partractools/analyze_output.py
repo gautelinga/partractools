@@ -1,5 +1,5 @@
 import argparse
-from utils import Params, read_timestamps
+from partractools.common.utils import Params, read_timestamps
 import numpy as np
 import os
 import h5py

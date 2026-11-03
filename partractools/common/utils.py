@@ -1,32 +1,40 @@
 import numpy as np
 import os
 import h5py
-from xml.etree import cElementTree as ET
-import mpi4py.MPI as MPI
-mpi_comm = MPI.COMM_WORLD
-mpi_rank = mpi_comm.Get_rank()
-mpi_size = mpi_comm.Get_size()
-mpi_root = mpi_rank == 0
+from xml.etree import ElementTree as ET
+
+# MPI opened on first use: mpi_comm, mpi_rank, mpi_size, mpi_root
+def __getattr__(name):
+    if name in ("mpi_comm", "mpi_rank", "mpi_size", "mpi_root"):
+        from mpi4py import MPI
+        comm = MPI.COMM_WORLD
+        return dict(mpi_comm=comm, mpi_rank=comm.Get_rank(), mpi_size=comm.Get_size(),
+                    mpi_root=comm.Get_rank() == 0)[name]
+    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
 
 def mpi_print(*args):
-    if mpi_rank == 0:
+    from mpi4py import MPI
+    if MPI.COMM_WORLD.Get_rank() == 0:
         print(*args)
 
 def mpi_max(x):
+    from mpi4py import MPI
     x_max_loc = np.array(x).max(axis=0)
     x_max = np.zeros_like(x_max_loc)
-    mpi_comm.Allreduce(x_max_loc, x_max, op=MPI.MAX)
+    MPI.COMM_WORLD.Allreduce(x_max_loc, x_max, op=MPI.MAX)
     return x_max
 
 def mpi_min(x):
+    from mpi4py import MPI
     x_min_loc = np.array(x).min(axis=0)
     x_min = np.zeros_like(x_min_loc)
-    mpi_comm.Allreduce(x_min_loc, x_min, op=MPI.MIN)
+    MPI.COMM_WORLD.Allreduce(x_min_loc, x_min, op=MPI.MIN)
     return x_min
 
 def mpi_sum(data):
-    data = mpi_comm.gather(data, root=0)
-    if mpi_root:
+    from mpi4py import MPI
+    data = MPI.COMM_WORLD.gather(data, root=0)
+    if MPI.COMM_WORLD.Get_rank() == 0:
         data = sum(data)
     else:
         data = 0    
@@ -285,3 +293,31 @@ def compute_lines(pts, edges):
             next_edges.remove(ie)
         lines.append((line, closed))
     return lines
+
+def node_logelong(grp):
+    # Mean log(dl/dl0) over each node's edges; None without edges
+    if "edges" not in grp:
+        return None
+    edges = np.array(grp["edges"], dtype=int).flatten()
+    if "logelong" in grp:
+        le = np.array(grp["logelong"])[:, 0]
+    else:
+        le = np.log(np.array(grp["dl"])[:, 0] / np.array(grp["dl0"])[:, 0])
+    n = len(grp["points"])
+    le_sum = np.bincount(edges, weights=np.repeat(le, 2), minlength=n)
+    count = np.bincount(edges, minlength=n)
+    with np.errstate(invalid="ignore"):
+        return le_sum / count
+
+
+def run_folder(folder):
+    # The newest numbered run when folder holds runs, not params
+    if len(find_params(folder)) > 0:
+        return folder
+    runs = [a for a in os.listdir(folder)
+            if a.isdigit() and os.path.isdir(os.path.join(folder, a))]
+    if len(runs) == 0:
+        return folder
+    folder = os.path.join(folder, max(runs, key=int))
+    print("Using run folder", folder)
+    return folder
