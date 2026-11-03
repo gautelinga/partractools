@@ -6,7 +6,7 @@ with open("README.md", "r", encoding="utf-8") as fh:
 
 setuptools.setup(
     name="partractools",
-    version="0.0.1",
+    version="2026.2.0",
     author="Gaute Linga",
     author_email="gaute.linga@mn.uio.no",
     description="Tools for partrac",
