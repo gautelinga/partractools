@@ -3,7 +3,7 @@ import dolfin as df
 import os
 import numpy as np
 import matplotlib.tri as tri
-from femtools.periodic import periodic_box
+from feluga.periodic import periodic_box
 from partractools.case import read_params, read_stamps
 
 
@@ -51,7 +51,7 @@ class Timestamps():
 
 def PeriodicBC(periodic, dim, x_min, x_max):
     """Identifies the upper faces of [x_min, x_max] with the lower ones along the
-    periodic axes (femtools.periodic, compiled)."""
+    periodic axes (feluga.periodic, compiled)."""
     return periodic_box(x_max[:dim], df.DOLFIN_EPS_LARGE, periodic[:dim], x_min[:dim],
                         map_tol=1e-10)
 

@@ -12,9 +12,9 @@ partrac's dolfin loaders read them (modes tet, triangle, fenics, tetfreq, triang
     write_mesh(path, x, cells)           ... or from arrays, serially
     write_fields(path, fields)           Functions into up_N.h5 in dolfin's layout
 
-Only the standard library at import; the HDF5 writers import femtools (and dolfin for a
+Only the standard library at import; the HDF5 writers import feluga (and dolfin for a
 Mesh or Functions) where they are used. They write what `dolfin.HDF5File.write` writes,
-compressed (`femtools.dolfin_layout`). A dolfin Mesh or Functions are written
+compressed (`feluga.dolfin_layout`). A dolfin Mesh or Functions are written
 collectively, by every rank; the text files by whoever calls, so under MPI by one rank.
 """
 
@@ -112,7 +112,7 @@ def read_stamps(path):
 def write_mesh(path, mesh, cells=None):
     """The mesh as dolfin writes it: a dolfin Mesh (collective), or with `cells` the vertex
     coordinates `mesh` and the cells, triangles or tetrahedra (serial)."""
-    from femtools import dolfin_layout
+    from feluga import dolfin_layout
     if cells is None:
         dolfin_layout.write_mesh(path, mesh)
     else:
@@ -122,7 +122,7 @@ def write_mesh(path, mesh, cells=None):
 def write_fields(path, fields, mode="w"):
     """Functions (name -> Function, in order) into one file as dolfin writes them; the
     file is started over unless `mode` is "a". Collective."""
-    from femtools.dolfin_layout import write_function
+    from feluga.dolfin_layout import write_function
     for i, (name, u) in enumerate(fields.items()):
         write_function(path, u, name, mode=mode if i == 0 else "a")
 
